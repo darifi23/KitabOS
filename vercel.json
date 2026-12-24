@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/index.js":{"includeFiles":"{client/dist/**,node_modules/pdfjs-dist/standard_fonts/**,node_modules/pdfjs-dist/cmaps/**}","maxDuration":30}},"rewrites":[{"destination":"/api/index.js?__path=/$1","source":"/(.*)"}]}

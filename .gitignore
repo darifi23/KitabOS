@@ -1,0 +1,16 @@
+node_modules/
+client/dist/
+data/
+.env
+*.log
+dist/
+.env.*
+!.env.example
+uploads/
+screenshots/
+.vercel/
+*.db
+*.sqlite
+coverage/
+.build/
+build/
