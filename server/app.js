@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JsonStore, id, slugify } from './store.js';
+import { MongoStore } from './mongo-store.js';
 import { hashPassword, verifyPassword, signSession, verifySession, parseCookies, publicUser } from './auth.js';
 import { isPdf, isPng, isJpeg, pdfPageCount, makePreview } from './pdf.js';
 import { seedIfEmpty, seedDemoEntitlementsIfMigrated, seedDemoCommerceIfMigrated, seedDemoAuthorsIfMigrated } from './seed.js';
@@ -21,14 +22,79 @@ const upload = multer({
   limits: { fileSize: MAX_PDF, files: 2 },
 });
 
-export async function createApp({ dataDir }) {
-  const store = new JsonStore(dataDir);
-  await seedIfEmpty(store);
-  seedDemoEntitlementsIfMigrated(store);
-  seedDemoCommerceIfMigrated(store);
-  seedDemoAuthorsIfMigrated(store);
+// Phase 5A store selection:
+// - MONGODB_URI set  -> MongoDB Atlas persistence, NO demo seed. If Atlas
+//   is unreachable the app runs DEGRADED: /api/health is 503 not-ok and
+//   every other /api route is 503. It never silently falls back to the
+//   ephemeral demo store and pretends data is persistent.
+// - MONGODB_URI unset -> demo mode: ephemeral JSON store + demo seed,
+//   honestly labelled in health + UI banner.
+export async function createApp({
+  dataDir,
+  mongoUri = process.env.MONGODB_URI || '',
+  adminEmail = (process.env.ADMIN_EMAIL || '').toLowerCase().trim(),
+  mongoClientFactory, // tests inject a fake Mongo client
+} = {}) {
+  let store;
+  let dbError = null;
+  if (mongoUri) {
+    store = new MongoStore({ uri: mongoUri, dataDir, clientFactory: mongoClientFactory });
+    try {
+      await store.init();
+    } catch (err) {
+      dbError = err;
+      store.error = err;
+      // Empty shape so route closures never crash; degraded middleware
+      // blocks every API route except health while dbError is set.
+      store.db = {
+        store: { id: 'store-main', name: 'KitabOS' }, settings: {},
+        users: [], categories: [], books: [], entitlements: [], readingProgress: [],
+        cartItems: [], orders: [], coupons: [], emailOutbox: [],
+        authorApplications: [], authorProfiles: [], earningsLedger: [], payouts: [],
+      };
+    }
+  } else {
+    store = new JsonStore(dataDir);
+    await seedIfEmpty(store);
+    seedDemoEntitlementsIfMigrated(store);
+    seedDemoCommerceIfMigrated(store);
+    seedDemoAuthorsIfMigrated(store);
+  }
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  // Mongo mode: reload stale instance copies before API reads, and flush
+  // write-through persistence before any mutating JSON response is sent —
+  // a success response means Atlas has the write. A failed write answers
+  // 500 honestly instead of pretending the change was saved.
+  app.use('/api', async (req, res, next) => {
+    if (dbError && req.path !== '/health') {
+      return res.status(503).json({
+        error: 'database unavailable — MongoDB Atlas connection failed; no data was saved',
+      });
+    }
+    if (store.kind === 'mongodb' && !dbError) {
+      await store.reloadIfStale();
+      if (req.method !== 'GET') {
+        const originalJson = res.json.bind(res);
+        let flushed = false;
+        res.json = (body) => {
+          if (flushed) return originalJson(body);
+          flushed = true;
+          store.flush()
+            .then(() => originalJson(body))
+            .catch(() => {
+              if (!res.headersSent) {
+                res.status(500);
+                originalJson({ error: 'database write failed — change was NOT saved, try again' });
+              }
+            });
+          return res;
+        };
+      }
+    }
+    next();
+  });
 
   // --- auth helpers ---
   const currentUser = (req) => {
@@ -113,16 +179,49 @@ export async function createApp({ dataDir }) {
     createdAt: b.createdAt,
   });
 
-  app.get('/api/health', (req, res) =>
-    res.json({
-      ok: true, app: 'KitabOS', phase: 4,
+  app.get('/api/health', async (req, res) => {
+    const base = {
+      app: 'KitabOS', phase: 5, phaseLabel: '5A database',
       staging: process.env.KITABOS_STAGING === '1',
-      database: 'local-json (MongoDB Atlas NOT connected)',
+      payments: 'manual/mock only — no gateway connected', gatewayConnected: false,
+      files: 'PDF/cover files on local/ephemeral disk until Phase 5B — metadata persists, files do not yet',
+    };
+    if (store.kind === 'mongodb') {
+      let pingOk = false;
+      if (!dbError) {
+        try { pingOk = await store.ping(); } catch (err) { store.error = err; }
+      }
+      const ok = Boolean(pingOk && !store.error);
+      return res.status(ok ? 200 : 503).json({
+        ...base, ok,
+        store: 'mongodb', atlasConnected: ok, database: `mongodb-atlas (${store.dbName})`,
+        demoSeed: false,
+        ...(ok ? {} : { error: 'MongoDB Atlas unreachable — check MONGODB_URI / network access; data is NOT being saved to ephemeral storage' }),
+      });
+    }
+    return res.json({
+      ...base, ok: true,
+      store: 'json-ephemeral', atlasConnected: false,
+      database: 'local-json demo store (MongoDB Atlas NOT connected — set MONGODB_URI, see docs/ATLAS_SETUP.md)',
+      demoSeed: true,
       storage: process.env.KITABOS_STAGING === '1'
         ? 'ephemeral /tmp JSON + PDFs — resets on cold start/redeploy, demo only'
         : 'local data/ JSON + PDFs',
-      payments: 'manual/mock only — no gateway connected', gatewayConnected: false,
-    }));
+    });
+  });
+
+  // Phase 5A backup: admin-only JSON export of all collections
+  // (Atlas free M0 has no automatic backups). No file contents.
+  app.get('/api/admin/export', requireAdmin, async (req, res) => {
+    try {
+      const data = await store.exportAll();
+      res.setHeader('Content-Disposition',
+        `attachment; filename="kitabos-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+      res.json(data);
+    } catch {
+      res.status(500).json({ error: 'export failed — database unreachable' });
+    }
+  });
 
   // --- auth routes ---
   app.post('/api/auth/register', (req, res) => {
@@ -134,9 +233,17 @@ export async function createApp({ dataDir }) {
     if (store.db.users.some((u) => u.email === cleanEmail)) {
       return res.status(409).json({ error: 'email already registered' });
     }
+    // Phase 5A admin bootstrap (Mongo mode, no demo admin seeded): the
+    // ADMIN_EMAIL account becomes admin — but only while no admin exists
+    // yet, so the env var can never mint extra admins later. Waha must
+    // register this email himself immediately after setting it.
+    const bootstrapAdmin = store.kind === 'mongodb' && adminEmail
+      && cleanEmail === adminEmail
+      && !store.db.users.some((u) => u.role === 'admin');
     const user = {
       id: id(), name: name.trim(), email: cleanEmail, passwordHash: hashPassword(password),
-      role: 'reader', language: LANGS.includes(language) ? language : 'ar',
+      role: bootstrapAdmin ? 'admin' : 'reader',
+      language: LANGS.includes(language) ? language : 'ar',
       status: 'active', createdAt: new Date().toISOString(),
     };
     store.db.users.push(user);

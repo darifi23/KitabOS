@@ -10,6 +10,8 @@ const dataDir = process.env.DATA_DIR
 
 const app = await createApp({ dataDir });
 app.listen(PORT, () => {
-  console.log(`KitabOS Phase 3 local server (manual/mock payment): http://localhost:${PORT}`);
-  console.log(`Data dir: ${dataDir} (local JSON store — MongoDB Atlas NOT connected)`);
+  console.log(`KitabOS Phase 5A local server (manual/mock payment): http://localhost:${PORT}`);
+  console.log(process.env.MONGODB_URI
+    ? 'Store: MongoDB Atlas (MONGODB_URI set) — no demo seed; files local until Phase 5B'
+    : `Data dir: ${dataDir} (demo JSON store — set MONGODB_URI for Atlas, see docs/ATLAS_SETUP.md)`);
 });

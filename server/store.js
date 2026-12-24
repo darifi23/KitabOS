@@ -1,6 +1,8 @@
-// Local JSON file data store for local development ONLY (Phases 1-4).
-// MongoDB Atlas is NOT connected (no credentials). The shapes
-// mirror docs/PHASE0_PLAN.md §6 so a Mongoose layer can replace this later.
+// Local JSON file data store — DEMO mode only (Phase 5A).
+// Used when MONGODB_URI is not set: local dev + free staging demo.
+// Data is ephemeral on staging (/tmp) and demo accounts are seeded.
+// When MONGODB_URI is set, server/mongo-store.js (Atlas) is used instead
+// and NO demo data is seeded. Shapes mirror docs/PHASE0_PLAN.md §6.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -18,6 +20,8 @@ export function slugify(s) {
 
 export class JsonStore {
   constructor(dataDir) {
+    this.kind = 'json-ephemeral';
+    this.error = null;
     this.dataDir = dataDir;
     this.privateDir = path.join(dataDir, 'private', 'books');
     this.coverDir = path.join(dataDir, 'covers');
@@ -78,5 +82,20 @@ export class JsonStore {
     const tmp = `${this.file}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.db, null, 2));
     fs.renameSync(tmp, this.file);
+  }
+
+  async flush() { /* JSON save() is synchronous — nothing pending */ }
+
+  async reloadIfStale() { /* single-process demo store */ }
+
+  // Admin backup export — same shape as MongoStore.exportAll().
+  async exportAll() {
+    const { store, settings, ...collections } = this.db;
+    return {
+      app: 'KitabOS', exportedAt: new Date().toISOString(),
+      store: 'json-ephemeral', database: null,
+      note: 'DEMO data export. PDF/cover files are NOT included (Phase 5B storage).',
+      collections: { ...JSON.parse(JSON.stringify(collections)), meta: { store, settings } },
+    };
   }
 }

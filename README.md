@@ -1,8 +1,15 @@
-# KitabOS — Ebook CMS (Phase 4 authors + free staging)
+# KitabOS — Ebook CMS (Phase 5A database adapter + free staging)
 
 Original MERN ebook store + online reader for Moroccan/Arab authors, teachers, coaches and small publishers. Arabic RTL default, French/English toggle, prices in MAD stored as integer centimes.
 
-**Status: Phase 4 (authors) built and verified, live on free staging (2026-12-23): https://kitabos-staging.vercel.app** (Vercel Hobby free, no card). **Payments and author payouts are manual/mock only — no gateway connected, no real money moves, no bank details collected.** Gate reports: [Phase 4](docs/PHASE4_GATE.md) · [Staging](docs/STAGING_GATE.md) · [Phase 3](docs/PHASE3_GATE.md) · [Phase 2](docs/PHASE2_GATE.md) · [Phase 1](docs/PHASE1_GATE.md) · [Plan](docs/PHASE0_PLAN.md)
+**Status: Phase 5A (MongoDB Atlas adapter) built and verified locally (2026-12-24), staging https://kitabos-staging.vercel.app** (Vercel Hobby free, no card) **still in demo mode until `MONGODB_URI` is set** — see [docs/ATLAS_SETUP.md](docs/ATLAS_SETUP.md). **Payments and author payouts are manual/mock only — no gateway connected, no real money moves, no bank details collected.** Gate reports: [Phase 5A](docs/PHASE5A_GATE.md) · [Phase 5 plan](docs/PHASE5_PLAN.md) · [Phase 4](docs/PHASE4_GATE.md) · [Staging](docs/STAGING_GATE.md) · [Phase 3](docs/PHASE3_GATE.md) · [Phase 2](docs/PHASE2_GATE.md) · [Phase 1](docs/PHASE1_GATE.md) · [Plan](docs/PHASE0_PLAN.md)
+
+## Phase 5A database (Atlas when configured, demo otherwise)
+
+- `MONGODB_URI` **set** → all app data (users, categories, book metadata, entitlements, progress, cart/orders, coupons, author applications, earnings ledger, payouts, settings, email outbox) persists in **MongoDB Atlas** (official driver, write-through on every save, response sent only after the write lands). **No demo accounts/books are seeded**; the first registration with `ADMIN_EMAIL` becomes admin (only while no admin exists). Admin backup export: `GET /api/admin/export` (Atlas free has no backups).
+- `MONGODB_URI` **unset** → demo mode: ephemeral JSON store + demo seed, labelled `store:"json-ephemeral"`, `atlasConnected:false` in `/api/health` and in the UI banner.
+- URI set but Atlas unreachable → health **503** `ok:false`, API blocked — **never** a silent fallback to ephemeral storage pretending persistence.
+- **PDF/cover files still live on local/ephemeral disk until Phase 5B** (Backblaze B2): metadata persists, files do not yet. Setup steps for the owner: [docs/ATLAS_SETUP.md](docs/ATLAS_SETUP.md).
 
 ## Free staging (phone test only)
 
@@ -36,7 +43,7 @@ npm run dev         # API on :4000
 npm run dev:client  # Vite on :5173 (proxies /api and /pdfjs to :4000)
 ```
 
-Tests: `npm test` (44 API tests: 12 Phase 1 + 8 Phase 2 + 12 Phase 3 regressions + 12 Phase 4, temp data dir — your demo data is untouched).
+Tests: `npm test` (49 API tests: 44 Phase 1–4 regressions + 5 Phase 5A database, temp data dir — your demo data is untouched; Atlas adapter tested against a faithful in-memory fake driver, real Atlas proof after `MONGODB_URI` is set).
 
 ## Demo logins (local + staging demo only — never use in production)
 
@@ -85,7 +92,7 @@ Demo data seeds automatically on first start: 4 categories, 4 published demo boo
 
 ## Honest limits (not connected / not built yet)
 
-- **Database is a local JSON file store** (`server/store.js`). No local `mongod` was available and **MongoDB Atlas is NOT connected** (no credentials). Shapes mirror the plan so Mongoose can replace it later.
+- **Database**: Atlas adapter ready (Phase 5A) but **not connected on staging yet** — it activates when the owner pastes `MONGODB_URI` + `ADMIN_EMAIL` into Vercel env (docs/ATLAS_SETUP.md). Until then staging is ephemeral demo data. Book **files** remain ephemeral until Phase 5B storage.
 - **Payments are manual/mock only**: no gateway is connected and no real money moves — admin confirmation only changes local records. A real MAD gateway (PayPal does not support MAD) is a separate verified decision. Manual admin grants remain a test tool, not sales.
 - **Piracy cannot be fully prevented**: no download button and entitlement-checked file access reduce it, but screenshots and browser-level saving remain possible — the reader says this honestly.
 - No real email (mock outbox only), no password reset. Author payouts are mock records — real payout rails, tax/KYC and author contracts are launch decisions, not built. Staging is ephemeral demo-only (above); production needs a real database/object storage, a verified MAD payment gateway, and legal/tax review.

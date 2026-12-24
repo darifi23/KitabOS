@@ -62,6 +62,8 @@ export const t = {
     commissionPercent: 'العمولة %', payoutMin: 'الحد الأدنى للسحب (سنتيم)', saveSettings: 'حفظ الإعدادات',
     demoNote4: 'نسخة تجريبية — المرحلة 4 مؤلفون (دفع وسحب تجريبيان)',
     stagingNote: 'نسخة تجريبية للاختبار فقط: بيانات وحسابات تجريبية قد تُحذف عند إعادة التشغيل، والدفع يدوي/تجريبي — لا مال حقيقي.',
+    mongoNote: 'قاعدة البيانات متصلة (MongoDB Atlas): الحسابات والطلبات محفوظة. ملفات الكتب مؤقتة حتى المرحلة 5B، والدفع يدوي/تجريبي — لا مال حقيقي بعد.',
+    dbDownNote: 'قاعدة البيانات غير متاحة حالياً — لن يتم حفظ أي تغيير. حاول لاحقاً.',
   },
   fr: {
     tagline: 'La librairie numérique des auteurs et des lecteurs',
@@ -120,6 +122,8 @@ export const t = {
     commissionPercent: 'Commission %', payoutMin: 'Retrait minimum (centimes)', saveSettings: 'Enregistrer',
     demoNote4: 'Démo staging — Phase 4 auteurs (paiement/retraits mock)',
     stagingNote: 'Staging de test uniquement : données et comptes de démo éphémères, paiement manuel/mock — aucun argent réel.',
+    mongoNote: 'Base de données connectée (MongoDB Atlas) : comptes et commandes sont conservés. Fichiers des livres temporaires jusqu’à la Phase 5B, paiement manuel/mock — aucun argent réel.',
+    dbDownNote: 'Base de données indisponible — aucun changement ne sera enregistré. Réessayez plus tard.',
   },
   en: {
     tagline: 'The digital bookstore for authors and readers',
@@ -178,6 +182,8 @@ export const t = {
     commissionPercent: 'Commission %', payoutMin: 'Payout minimum (centimes)', saveSettings: 'Save settings',
     demoNote4: 'Demo staging — Phase 4 authors (mock payment/payouts)',
     stagingNote: 'Test staging only: demo data/accounts are ephemeral and may reset, payment is manual/mock — no real money.',
+    mongoNote: 'Database connected (MongoDB Atlas): accounts and orders persist. Book files are temporary until Phase 5B, payment is manual/mock — no real money yet.',
+    dbDownNote: 'Database unavailable right now — changes will NOT be saved. Try again later.',
   },
 };
 

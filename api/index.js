@@ -6,12 +6,12 @@
 // serves the API, /pdfjs assets and the built client/dist. Same-origin
 // => the httpOnly session cookie works with SameSite=Lax + Secure.
 //
-// Storage: EPHEMERAL. The JSON store, private book PDFs, covers and any
-// admin uploads live under /tmp on Vercel and are seeded with demo data
-// on cold start (seed is idempotent). Data resets on cold start /
-// redeploy and is not shared between instances. Demo accounts are
-// public test-only; payment is manual/mock — no real money, no real
-// customer data. Not for production.
+// Storage (Phase 5A): if MONGODB_URI is set in Vercel env, app data
+// persists in MongoDB Atlas and NO demo data is seeded; the first
+// ADMIN_EMAIL registration becomes admin. If MONGODB_URI is unset, demo
+// mode: ephemeral /tmp JSON seeded with demo data on cold start.
+// PDF/cover FILES stay in /tmp either way until Phase 5B (B2 storage) —
+// metadata persists, files do not yet. Payment is manual/mock.
 import crypto from 'node:crypto';
 import path from 'node:path';
 

@@ -397,6 +397,6 @@ test('admin authors overview reconciles with ledger; platform books earn no auth
   const stats = await req('/api/admin/stats', { cookie: adminCookie });
   assert.ok(stats.json.authors >= 2);
   const health = await req('/api/health');
-  assert.equal(health.json.phase, 4);
+  assert.equal(health.json.phase, 5); // Phase 5A
   assert.equal(health.json.gatewayConnected, false);
 });

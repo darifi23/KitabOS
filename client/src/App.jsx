@@ -41,6 +41,7 @@ export default function App() {
   const [cartCount, setCartCount] = useState(0);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [storeKind, setStoreKind] = useState(null); // 'mongodb' | 'json-ephemeral'
   const s = t[lang];
 
   useEffect(() => {
@@ -70,6 +71,7 @@ export default function App() {
   useEffect(() => {
     api('/api/auth/me').then((d) => setUser(d.user)).catch(() => {});
     api('/api/categories').then((d) => setCategories(d.categories)).catch(() => {});
+    api('/api/health').then((d) => setStoreKind(d.store)).catch(() => setStoreKind('down'));
   }, []);
 
   useEffect(() => {
@@ -167,7 +169,9 @@ export default function App() {
         </nav>
       </header>
 
-      <div className="alert warn page-alert" role="note">{s.stagingNote}</div>
+      <div className="alert warn page-alert" role="note">
+        {storeKind === 'mongodb' ? s.mongoNote : storeKind === 'down' ? s.dbDownNote : s.stagingNote}
+      </div>
       {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
       {notice && <div className="alert ok page-alert" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
 
